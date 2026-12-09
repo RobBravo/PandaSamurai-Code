@@ -265,7 +265,7 @@ def apply_approved(metrics: str | Path, approvals: list[str], run_id: str | None
     if any(len(items) != 1 for items in by_hash.values()):
         raise HarnessError("approval hash maps to multiple runs; provide --run-id")
     results_path = metrics_path.with_name("apply-results.jsonl")
-    with results_path.open("w", encoding="utf-8", newline="") as handle:
+    with results_path.open("a", encoding="utf-8", newline="") as handle:
         for row in selected:
             repo = Path(row["repo"])
             proposal = Path(row["proposal_path"])

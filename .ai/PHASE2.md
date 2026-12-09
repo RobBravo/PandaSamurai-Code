@@ -18,11 +18,13 @@ Antes de la ronda, el modelo pasó una solicitud de calentamiento en 4K. El arra
 | Variante | PandaSamurai | Llamada directa |
 |---|---|---|
 | Campos vacíos | Falló al producir una llamada nativa de cambio | Falló al producir un objeto válido de sustitución |
-| Espacios | Propuesta en 18,23 s | Propuesta en 24,80 s |
+| Espacios | Propuesta en 18,23 s y seis casos aprobados | Propuesta en 24,80 s y seis casos aprobados |
 
 Los tiempos de la tabla corresponden a la generación de propuestas de la variante de espacios. El primer registro no incluye duración para las dos propuestas fallidas. La llamada directa en la variante de espacios registró 74 tokens de entrada y 761 de salida. Para las otras filas esos recuentos no se observaron. Las lecturas de VRAM fueron puntuales, no picos muestreados.
 
-Las dos propuestas para espacios quedaron pendientes de aprobación por SHA-256. Los archivos de trabajo y los registros de la ronda están en `.ai/phase2-pilot/`. Las corridas de la tabla son evidencia exploratoria.
+El usuario aprobó las dos propuestas para espacios. Cada una se aplicó exclusivamente a `parser.py` en su respectiva copia sintética. Ambos diffs de Git coincidieron con el SHA-256 aprobado y el verificador independiente aprobó sus seis casos en cada copia. Cada configuración obtuvo un éxito en dos intentos. Con una sola medición exitosa por configuración, la diferencia de tiempo observada es exploratoria.
+
+Los archivos de trabajo y los registros crudos siguen en `.ai/phase2-pilot/`. El [registro de los cuatro intentos](phase2-pilot-results.jsonl) se puede compartir y contiene las huellas de los diffs y la verificación independiente. La primera versión del arnés sobrescribía el registro de aplicación al invocarlo por segunda vez. El registro compartido conserva el resultado de ambos diffs mediante una nueva verificación independiente de las copias aplicadas. El arnés corregido conserva las entradas anteriores al registrar nuevas aplicaciones. La suite del proyecto pasó diez pruebas.
 
 ## Reproducción
 
@@ -30,7 +32,7 @@ Las dos propuestas para espacios quedaron pendientes de aprobación por SHA-256.
 python benchmark_phase2.py prepare --out .ai/phase2-pilot/repeticion --repeats 1
 ```
 
-`prepare` guarda métricas JSONL y propuestas con su diff sin tocar los archivos rastreados de las copias. Para aplicar una propuesta revisada, `apply` recibe el archivo de métricas, el identificador de la corrida y el SHA-256 aprobado. El arnés rechaza endpoints distintos de Ollama en loopback, redirecciones y cambios fuera de `parser.py`. La suite del proyecto pasó nueve pruebas.
+`prepare` guarda métricas JSONL y propuestas con su diff sin tocar los archivos rastreados de las copias. Para aplicar una propuesta revisada, `apply` recibe el archivo de métricas, el identificador de la corrida y el SHA-256 aprobado. El arnés rechaza endpoints distintos de Ollama en loopback, redirecciones y cambios fuera de `parser.py`.
 
 ## Preflight de OpenCode
 

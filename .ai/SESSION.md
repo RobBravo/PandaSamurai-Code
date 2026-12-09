@@ -45,4 +45,4 @@ Guardar cada avance verificado en el proyecto local, registrar los cambios en Gi
 
 ## Fase 2
 
-El [piloto](PHASE2.md) ya registró cuatro intentos de la serie B. Las dos rutas produjeron propuesta para la variante de espacios y ambas fallaron al pedir una sustitución en la variante de campos vacíos. La verificación de las propuestas de espacios está pendiente de aprobación.
+El [piloto](PHASE2.md) de la serie B terminó con un éxito en dos intentos por configuración. Las dos propuestas aprobadas para espacios coincidieron con los diffs aplicados y pasaron los seis casos del verificador en sus copias sintéticas. Ambas rutas fallaron en la variante de campos vacíos. Sigue pendiente la matriz principal y la comparación con OpenCode.
