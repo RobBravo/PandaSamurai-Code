@@ -48,3 +48,5 @@ Guardar cada avance verificado en el proyecto local, registrar los cambios en Gi
 El [piloto](PHASE2.md) de la serie B terminó con un éxito en dos intentos por configuración. Las dos propuestas aprobadas para espacios coincidieron con los diffs aplicados y pasaron los seis casos del verificador en sus copias sintéticas. Ambas rutas fallaron en la variante de campos vacíos. Sigue pendiente la matriz principal y la comparación con OpenCode.
 
 Las pruebas de control de la Fase 2 cubren aprobación, edición concurrente y junctions de Windows. Se corrigió el acceso a través de una junction fuera de la raíz y la suite completa pasó 13 pruebas.
+
+El preflight de OpenCode con el mismo digest de Qwen3.5-9B pasó a 16K; el mensaje de prueba consumió 10 156 tokens de entrada. La comparación completa con PandaSamurai sigue pendiente. El diagnóstico de la variante A confirmó truncamiento a 1024 tokens y permitió proponer cambios a 2048. Se aclaró el requisito de CRLF en esa variante y se mantuvo el prompt original de B. La suite con los nuevos parámetros pasó 16 pruebas.

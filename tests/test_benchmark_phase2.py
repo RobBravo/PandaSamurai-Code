@@ -69,3 +69,32 @@ def test_apply_results_append_across_invocations(tmp_path, monkeypatch):
 
     results = (tmp_path / "apply-results.jsonl").read_text(encoding="utf-8").splitlines()
     assert [json.loads(line)["run_id"] for line in results] == ["A-direct-r1", "B-direct-r1"]
+
+
+def test_direct_payload_uses_requested_prediction_limit(monkeypatch):
+    seen = {}
+
+    def fake_json(body, url):
+        seen.update(body=body, url=url)
+        return ({"model": harness.MODEL, "done": True,
+                 "message": {"content": json.dumps({"old": "x", "new": "y"})}}, 1.0)
+
+    monkeypatch.setattr(harness, "_ollama_json", fake_json)
+    harness._direct_proposal("x", harness.OLLAMA_URL, prediction_tokens=2048)
+    assert seen["body"]["options"]["num_predict"] == 2048
+
+
+def test_prepare_variant_and_prediction_limit_are_recorded(tmp_path, monkeypatch):
+    calls = []
+
+    def fake_proposal(repo, mode, output, url, prediction_tokens=1024, prompt=None):
+        calls.append((repo, mode, prediction_tokens))
+        return {"diff_sha256": f"{mode}-hash"}, 1.0, {}
+
+    monkeypatch.setattr(harness, "_proposal", fake_proposal)
+    metrics = harness.prepare(tmp_path, repeats=1, url=harness.OLLAMA_URL,
+                              prediction_tokens=2048, variant="A")
+    rows = [json.loads(line) for line in metrics.read_text(encoding="utf-8").splitlines()]
+    assert {row["variant"] for row in rows} == {"A"}
+    assert {row["prediction_tokens"] for row in rows} == {2048}
+    assert [(mode, limit) for _, mode, limit in calls] == [("agent", 2048), ("direct", 2048)]

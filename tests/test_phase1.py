@@ -114,6 +114,39 @@ def test_change_accepts_exact_single_native_proposal(fixture, tmp_path):
     assert json.loads(output.read_text(encoding="utf-8"))["file"] == "parser.py"
 
 
+def test_native_payload_uses_requested_prediction_limit(monkeypatch):
+    import phase1
+
+    class Response:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, _limit):
+            return json.dumps({"model": phase1.MODEL, "done": True,
+                               "message": {"tool_calls": [{"function": {
+                                   "name": "propose_edit",
+                                   "arguments": {"old": "x", "new": "y"}}}]},
+                               "digest": phase1.MODEL_DIGEST}).encode()
+
+    seen = {}
+
+    def fake_open(request, timeout):
+        seen["body"] = json.loads(request.data)
+        return Response()
+
+    class Opener:
+        open = staticmethod(fake_open)
+
+    monkeypatch.setattr(phase1.urllib.request, "build_opener", lambda *args: Opener())
+    phase1.ollama_propose("task", "x", prediction_tokens=2048)
+    assert seen["body"]["options"]["num_predict"] == 2048
+
+
 def test_apply_rejects_signed_but_mismatched_diff(fixture, tmp_path):
     from phase1 import render_diff, proposal_sha256
     target = fixture / "parser.py"

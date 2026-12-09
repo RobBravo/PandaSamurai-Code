@@ -98,13 +98,15 @@ def inspect(repo: str | Path, relative: str) -> dict:
     return {"file": rel, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(), "text": data.decode("utf-8")}
 
 
-def ollama_propose(task: str, text: str) -> dict:
+def ollama_propose(task: str, text: str, prediction_tokens: int = 1024) -> dict:
+    if prediction_tokens not in (1024, 2048):
+        raise Phase1Error("prediction_tokens must be 1024 or 2048")
     tool = {"type": "function", "function": {"name": "propose_edit", "description": "Propose one exact text replacement.",
             "parameters": {"type": "object", "properties": {"old": {"type": "string"}, "new": {"type": "string"}},
                            "required": ["old", "new"], "additionalProperties": False}}}
     body = {"model": MODEL, "messages": [{"role": "user", "content": f"Task: {task}\n\n{text}"}],
             "tools": [tool], "stream": False, "think": True,
-            "options": {"num_ctx": 4096, "num_predict": 1024, "temperature": 0, "seed": 42}}
+            "options": {"num_ctx": 4096, "num_predict": prediction_tokens, "temperature": 0, "seed": 42}}
     data = json.dumps(body).encode("utf-8")
     request = urllib.request.Request(OLLAMA_URL, data=data, headers={"content-type": "application/json"})
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -138,10 +140,14 @@ def _extract_proposal(reply: dict) -> dict:
     return args
 
 
-def change(repo: str | Path, relative: str, task: str, output: str | Path, request=ollama_propose) -> dict:
+def change(repo: str | Path, relative: str, task: str, output: str | Path,
+           request=ollama_propose, prediction_tokens: int = 1024) -> dict:
     root = _root(repo)
     _, rel, original = _read(root, relative)
-    response = request(task, original.decode("utf-8"))
+    if prediction_tokens == 1024:
+        response = request(task, original.decode("utf-8"))
+    else:
+        response = request(task, original.decode("utf-8"), prediction_tokens=prediction_tokens)
     args = _extract_proposal(response) if "message" in response else response
     if not isinstance(args, dict) or set(args) != {"old", "new"}:
         raise Phase1Error("invalid propose_edit arguments")
@@ -213,13 +219,14 @@ def main(argv=None):
     for name in ("inspect", "change"):
         p = sub.add_parser(name); p.add_argument("--repo", required=True); p.add_argument("--file", required=True)
     sub.choices["change"].add_argument("--task", required=True); sub.choices["change"].add_argument("--proposal", required=True)
+    sub.choices["change"].add_argument("--prediction-tokens", type=int, choices=(1024, 2048), default=1024)
     p = sub.add_parser("apply")
     for arg in ("repo", "file", "proposal", "approve", "profile"): p.add_argument("--" + arg, required=True)
     args = parser.parse_args(argv)
     try:
         if args.command == "inspect": result = inspect(args.repo, args.file)
         elif args.command == "apply": result = apply(args.repo, args.file, args.proposal, args.approve, args.profile)
-        else: result = change(args.repo, args.file, args.task, args.proposal)
+        else: result = change(args.repo, args.file, args.task, args.proposal, prediction_tokens=args.prediction_tokens)
         print(json.dumps(result, ensure_ascii=False))
         return 0
     except (Phase1Error, OSError, ValueError, json.JSONDecodeError) as exc:

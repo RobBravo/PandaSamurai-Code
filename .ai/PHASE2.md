@@ -26,6 +26,14 @@ El usuario aprobó las dos propuestas para espacios. Cada una se aplicó exclusi
 
 Los archivos de trabajo y los registros crudos siguen en `.ai/phase2-pilot/`. El [registro de los cuatro intentos](phase2-pilot-results.jsonl) se puede compartir y contiene las huellas de los diffs y la verificación independiente. La primera versión del arnés sobrescribía el registro de aplicación al invocarlo por segunda vez. El registro compartido conserva el resultado de ambos diffs mediante una nueva verificación independiente de las copias aplicadas. El arnés corregido conserva las entradas anteriores al registrar nuevas aplicaciones. La suite del proyecto pasó diez pruebas.
 
+## Diagnóstico de la variante de campos vacíos
+
+Se repitieron ambas solicitudes con el mismo código, prompt, modelo, contexto, semilla, temperatura y formato por configuración. Con 1024 tokens de salida, ambas terminaron con `done_reason: length` después de generar los 1024 tokens. Al cambiar únicamente el límite a 2048, PandaSamurai emitió una llamada nativa válida con 1132 tokens de salida y la llamada directa emitió un objeto de sustitución válido con 1160 tokens. Las dos sustituciones se pudieron aplicar a una copia en memoria y analizar como sintaxis Python. Este diagnóstico no ejecutó las propuestas ni modifica el resultado de la ronda inicial. [Metadatos del diagnóstico](phase2-variant-a-diagnostics.jsonl)
+
+Una repetición a través del arnés produjo diffs revisables en 34,98 s y 33,29 s, respectivamente. La revisión detectó que ambas propuestas retiraban un solo carácter al final y dejaban `\r` en las líneas con CRLF. Se conservaron los dos diffs sin aplicarlos. La variante A ahora especifica que CRLF es un terminador de dos caracteres y que un CR o LF aislado es un terminador de un carácter. Este ajuste se aplica por igual a ambas rutas y se registra como un cambio de prompt posterior al piloto.
+
+Con la instrucción aclarada y el límite de 2048, PandaSamurai produjo en 20,88 s un diff que distingue CRLF, LF y CR al final de la línea. La llamada directa agotó los 2048 tokens y no produjo un objeto válido. La propuesta de PandaSamurai quedó pendiente de aprobación en `.ai/phase2-pilot/repeat-a-2048-crlf/candidates/A-agent-r1.json`, SHA-256 `3a24dee064e575ab4e4662af5baee851817785fdde88a6b04f1d5386e30790d9`. Las copias de esta repetición se mantienen sin modificaciones.
+
 ## Reproducción
 
 ```powershell
@@ -34,9 +42,21 @@ python benchmark_phase2.py prepare --out .ai/phase2-pilot/repeticion --repeats 1
 
 `prepare` guarda métricas JSONL y propuestas con su diff sin tocar los archivos rastreados de las copias. Para aplicar una propuesta revisada, `apply` recibe el archivo de métricas, el identificador de la corrida y el SHA-256 aprobado. El arnés rechaza endpoints distintos de Ollama en loopback, redirecciones y cambios fuera de `parser.py`.
 
+Para repetir solo A con la instrucción de terminadores aclarada y el presupuesto de salida de 2048 tokens:
+
+```powershell
+python benchmark_phase2.py prepare --out .ai/phase2-pilot/repeticion-a --repeats 1 --variant A --prediction-tokens 2048
+```
+
+El valor predeterminado sigue siendo 1024 en la CLI y en el arnés. La suite pasó 16 pruebas, incluidas las comprobaciones del presupuesto efectivo y del filtro de variantes.
+
 ## Preflight de OpenCode
 
 OpenCode 2.4.5 envió solicitudes de diagnóstico a Ollama local desde un entorno de trabajo desechable. La primera petición fue rechazada porque `reasoning` se envió como booleano. Con `reasoning_effort: "medium"` se superó la validación de ese campo, pero Ollama rechazó el prompt del cliente por exceder el contexto disponible de 4096 tokens. El preflight no produjo una respuesta del asistente, por lo que la serie A sigue sin corridas evaluables. Una prueba posterior debe encontrar el primer contexto que admita el prompt de OpenCode y medir ambos clientes con ese mismo contexto. [Compatibilidad de Ollama con OpenAI](https://docs.ollama.com/api/openai-compatibility#v1chatcompletions)
+
+En el segundo preflight se usó una instancia temporal de Ollama 0.40.21, enlazada a loopback y con un contexto configurado de 8192 tokens. Un proveedor explícito de OpenCode apuntó a esa instancia. `/api/ps` confirmó el mismo digest de Qwen3.5-9B, un contexto efectivo de 8192 y 5 744 749 444 bytes de VRAM reportados por Ollama. El prompt sintético recibió un HTTP 400 por superar el contexto tras 116,72 s. Un reintento con un agente mínimo también recibió HTTP 400, en 26,59 s. La instancia temporal se detuvo al terminar.
+
+Con el mismo servidor temporal configurado a 16K, OpenCode devolvió exactamente `WARM-OK` en 59,04 s. Reportó 10 156 tokens de entrada, 46 de salida y cero tokens de razonamiento en su contador, aunque la petición solicitaba `reasoning_effort: "medium"`. Ollama confirmó contexto efectivo de 16 384, el mismo digest y 5 744 046 897 bytes en VRAM de 6 687 408 779 bytes cargados. La prueba establece una configuración funcional para un prompt sintético. La serie A sigue pendiente de ejecutar ambos clientes con una tarea, un contexto y reglas equivalentes.
 
 ## Controles de aplicación y rutas
 

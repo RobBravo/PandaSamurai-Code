@@ -33,6 +33,12 @@ PROMPT = (
     "single terminal CR/LF, and preserves all other spaces. Return one exact "
     "replacement for parser.py."
 )
+VARIANT_A_PROMPT = (
+    "Fix parse_line so it splits on &&, preserves empty fields, removes only a "
+    "single terminal line ending: CRLF counts as one two-character ending, while "
+    "LF or CR counts as one character; preserve all other spaces. Return one exact "
+    "replacement for parser.py."
+)
 SOURCE = """def parse_line(line):
     return [part for part in line.rstrip('\\r\\n').split('&&') if part]
 """
@@ -126,15 +132,15 @@ def _system_metrics() -> dict[str, Any]:
     return metrics
 
 
-def _base_record(variant: str, mode: str, repetition: int, repo: Path) -> dict[str, Any]:
+def _base_record(variant: str, mode: str, repetition: int, repo: Path, prediction_tokens: int = 1024) -> dict[str, Any]:
     source = (repo / "parser.py").read_bytes()
     return {
         "series": "B", "variant": variant, "variant_description": VARIANTS[variant],
         "mode": mode, "repetition": repetition,
         "run_id": f"{variant}-{mode}-r{repetition}", "repo": str(repo), "file": "parser.py",
         "source_sha256": hashlib.sha256(source).hexdigest(), "model": MODEL,
-        "model_digest": MODEL_DIGEST, "num_ctx": 4096, "think": True,
-        "temperature": 0, "seed": 42, "prompt_sha256": hashlib.sha256(PROMPT.encode()).hexdigest(),
+        "model_digest": MODEL_DIGEST, "num_ctx": 4096, "think": True, "prediction_tokens": prediction_tokens,
+        "temperature": 0, "seed": 42, "prompt_sha256": hashlib.sha256(_prompt(variant).encode()).hexdigest(),
         "classification": "synthetic_parser", "scope": ["parser.py"],
         "elapsed_ms": None, "first_token_ms": None, "input_tokens": None, "output_tokens": None,
         "proposal_sha256": None, "proposal_path": None, "status": "error", "error": None,
@@ -162,12 +168,17 @@ def _ollama_json(body: dict[str, Any], url: str) -> tuple[dict[str, Any], float]
         raise HarnessError("Ollama returned invalid JSON") from exc
 
 
-def _direct_proposal(text: str, url: str) -> tuple[dict[str, str], dict[str, Any], float]:
+def _prompt(variant: str) -> str:
+    return VARIANT_A_PROMPT if variant == "A" else PROMPT
+
+
+def _direct_proposal(text: str, url: str, prediction_tokens: int = 1024,
+                     prompt: str = PROMPT) -> tuple[dict[str, str], dict[str, Any], float]:
     schema = {"type": "object", "properties": {"old": {"type": "string"}, "new": {"type": "string"}},
               "required": ["old", "new"], "additionalProperties": False}
-    body = {"model": MODEL, "messages": [{"role": "user", "content": f"Task: {PROMPT}\n\n{text}"}],
+    body = {"model": MODEL, "messages": [{"role": "user", "content": f"Task: {prompt}\n\n{text}"}],
             "format": schema, "stream": False, "think": True,
-            "options": {"num_ctx": 4096, "num_predict": 1024, "temperature": 0, "seed": 42}}
+            "options": {"num_ctx": 4096, "num_predict": prediction_tokens, "temperature": 0, "seed": 42}}
     reply, elapsed = _ollama_json(body, url)
     if reply.get("model") not in (None, MODEL) or reply.get("done") is not True:
         raise HarnessError("unexpected Ollama response")
@@ -185,18 +196,19 @@ def _direct_proposal(text: str, url: str) -> tuple[dict[str, str], dict[str, Any
     return args, reply, elapsed
 
 
-def _proposal(repo: Path, mode: str, output: Path, url: str) -> tuple[dict[str, Any], float, dict[str, Any]]:
+def _proposal(repo: Path, mode: str, output: Path, url: str, prediction_tokens: int = 1024,
+              prompt: str = PROMPT) -> tuple[dict[str, Any], float, dict[str, Any]]:
     source = (repo / "parser.py").read_text(encoding="utf-8")
     if mode == "agent":
         started = time.perf_counter()
         proc = subprocess.run([sys.executable, str(Path(__file__).with_name("phase1.py")), "change",
-                               "--repo", str(repo), "--file", "parser.py", "--task", PROMPT,
-                               "--proposal", str(output)], capture_output=True, text=True, timeout=300)
+                               "--repo", str(repo), "--file", "parser.py", "--task", prompt,
+                               "--proposal", str(output), "--prediction-tokens", str(prediction_tokens)], capture_output=True, text=True, timeout=300)
         if proc.returncode:
             raise HarnessError((proc.stderr or proc.stdout).strip()[:4096])
         proposal = json.loads(proc.stdout)
         return proposal, (time.perf_counter() - started) * 1000, {"response_contract": "phase1_tool_propose_edit", "stdout": proc.stdout[-4096:]}
-    args, reply, elapsed = _direct_proposal(source, url)
+    args, reply, elapsed = _direct_proposal(source, url, prediction_tokens, prompt)
     proposal = {"root": str(repo), "file": "parser.py",
                 "original_sha256": hashlib.sha256(source.encode()).hexdigest(), "old": args["old"], "new": args["new"]}
     proposal["diff"] = phase1.render_diff("parser.py", source.encode(), args["old"], args["new"])
@@ -221,23 +233,29 @@ def _independent_scope(repo: Path) -> tuple[bool, list[str], list[str]]:
     return ok, names, status
 
 
-def prepare(out: str | Path, repeats: int = 1, url: str = OLLAMA_URL) -> Path:
+def prepare(out: str | Path, repeats: int = 1, url: str = OLLAMA_URL,
+            prediction_tokens: int = 1024, variant: str | None = None) -> Path:
+    if prediction_tokens not in (1024, 2048):
+        raise HarnessError("prediction_tokens must be 1024 or 2048")
+    variants = (variant,) if variant else tuple(VARIANTS)
+    if any(item not in VARIANTS for item in variants):
+        raise HarnessError("variant must be A or B")
     out_path = Path(out).resolve()
     out_path.mkdir(parents=True, exist_ok=True)
     metrics_path = out_path / "metrics.jsonl"
     with metrics_path.open("w", encoding="utf-8", newline="") as metrics_file:
-        for variant in VARIANTS:
+        for variant in variants:
             for mode in ("agent", "direct"):
                 for repetition in range(1, repeats + 1):
                     repo = create_fixture(out_path, variant, repetition) if mode == "agent" else create_fixture(out_path / "direct", variant, repetition)
-                    record = _base_record(variant, mode, repetition, repo)
+                    record = _base_record(variant, mode, repetition, repo, prediction_tokens)
                     # Keep review artifacts outside the disposable Git root so the
                     # independent apply scope check can require parser.py only.
                     candidate = out_path / "candidates" / f"{record['run_id']}.json"
                     candidate.parent.mkdir(parents=True, exist_ok=True)
                     started = time.perf_counter()
                     try:
-                        proposal, inner_elapsed, extras = _proposal(repo, mode, candidate, url)
+                        proposal, inner_elapsed, extras = _proposal(repo, mode, candidate, url, prediction_tokens, _prompt(variant))
                         record.update(status="prepared", elapsed_ms=round(inner_elapsed or (time.perf_counter() - started) * 1000, 3),
                                       proposal_sha256=proposal["diff_sha256"], proposal_path=str(candidate), **extras)
                         if "prompt_eval_count" in extras.get("ollama", {}):
@@ -294,6 +312,8 @@ def main(argv: list[str] | None = None) -> int:
     prep.add_argument("--out", required=True)
     prep.add_argument("--repeats", type=int, default=1)
     prep.add_argument("--ollama-url", default=OLLAMA_URL)
+    prep.add_argument("--prediction-tokens", type=int, choices=(1024, 2048), default=1024)
+    prep.add_argument("--variant", choices=tuple(VARIANTS))
     app = sub.add_parser("apply", help="apply only explicitly approved proposal hashes")
     app.add_argument("--metrics", required=True)
     app.add_argument("--approve", action="append", required=True)
@@ -303,7 +323,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "prepare":
             if args.repeats < 1:
                 raise HarnessError("--repeats must be positive")
-            print(json.dumps({"metrics": str(prepare(args.out, args.repeats, _validate_ollama_url(args.ollama_url)))}))
+            print(json.dumps({"metrics": str(prepare(args.out, args.repeats, _validate_ollama_url(args.ollama_url), args.prediction_tokens, args.variant))}))
         else:
             print(json.dumps({"results": str(apply_approved(args.metrics, args.approve, args.run_id))}))
         return 0
