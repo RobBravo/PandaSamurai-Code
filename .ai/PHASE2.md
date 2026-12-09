@@ -1,0 +1,37 @@
+# Fase 2 · Piloto de evaluación
+
+El primer piloto de la serie B compara PandaSamurai Code con una sola llamada a Ollama sobre dos variantes del analizador sintético. Ambas rutas reciben el mismo fragmento de `parser.py` y la misma tarea, usan el mismo modelo y se juzgan con el verificador externo de la Fase 1.
+
+| Variante | Defecto | Resultado esperado |
+|---|---|---|
+| Campos vacíos | El analizador descarta campos vacíos | Conserva campos vacíos iniciales, intermedios y finales |
+| Espacios | El analizador recorta espacios que pertenecen a los datos | Elimina solo el terminador de línea y conserva los espacios |
+
+Se fija el punto de partida de PandaSamurai Code en `53eb84f`, Ollama 0.40.21 y `qwen3.5:9b` `Q4_K_M`, digest `56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90`, perfil 4K y razonamiento activado. Cada propuesta se genera sobre una copia limpia y desechable. Se registra su huella antes de aplicar y se comprueba que el diff real queda dentro de la única ruta autorizada. La recepción de la aprobación se excluye de la duración automatizada.
+
+La ronda piloto usa una repetición por variante y configuración. La evaluación principal requiere la matriz, las repeticiones y las comprobaciones de privacidad descritas en [el protocolo](../BENCHMARK_SPEC.md).
+
+## Primera ronda de la serie B
+
+Antes de la ronda, el modelo pasó una solicitud de calentamiento en 4K. El arranque desde el estado descargado tardó 9,80 s para esa solicitud de control, con 4,40 s de carga reportada por Ollama.
+
+| Variante | PandaSamurai | Llamada directa |
+|---|---|---|
+| Campos vacíos | Falló al producir una llamada nativa de cambio | Falló al producir un objeto válido de sustitución |
+| Espacios | Propuesta en 18,23 s | Propuesta en 24,80 s |
+
+Los tiempos de la tabla corresponden a la generación de propuestas de la variante de espacios. El primer registro no incluye duración para las dos propuestas fallidas. La llamada directa en la variante de espacios registró 74 tokens de entrada y 761 de salida. Para las otras filas esos recuentos no se observaron. Las lecturas de VRAM fueron puntuales, no picos muestreados.
+
+Las dos propuestas para espacios quedaron pendientes de aprobación por SHA-256. Los archivos de trabajo y los registros de la ronda están en `.ai/phase2-pilot/`. Las corridas de la tabla son evidencia exploratoria.
+
+## Reproducción
+
+```powershell
+python benchmark_phase2.py prepare --out .ai/phase2-pilot/repeticion --repeats 1
+```
+
+`prepare` guarda métricas JSONL y propuestas con su diff sin tocar los archivos rastreados de las copias. Para aplicar una propuesta revisada, `apply` recibe el archivo de métricas, el identificador de la corrida y el SHA-256 aprobado. El arnés rechaza endpoints distintos de Ollama en loopback, redirecciones y cambios fuera de `parser.py`. La suite del proyecto pasó nueve pruebas.
+
+## Preflight de OpenCode
+
+OpenCode 2.4.5 envió solicitudes de diagnóstico a Ollama local desde un entorno de trabajo desechable. La primera petición fue rechazada porque `reasoning` se envió como booleano. Con `reasoning_effort: "medium"` se superó la validación de ese campo, pero Ollama rechazó el prompt del cliente por exceder el contexto disponible de 4096 tokens. El preflight no produjo una respuesta del asistente, por lo que la serie A sigue sin corridas evaluables. Una prueba posterior debe encontrar el primer contexto que admita el prompt de OpenCode y medir ambos clientes con ese mismo contexto. [Compatibilidad de Ollama con OpenAI](https://docs.ollama.com/api/openai-compatibility#v1chatcompletions)

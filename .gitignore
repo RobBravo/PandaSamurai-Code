@@ -1,3 +1,5 @@
 __pycache__/
 .pytest_cache/
 /.ai/phase1-pilot/
+/.ai/phase2-pilot/
+/.ai/phase2-opencode-scratch/

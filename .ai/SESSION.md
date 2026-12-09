@@ -42,3 +42,7 @@ La [Fase 1](PHASE1.md) se completó con el perfil 4K y `think: true`. Quedaron r
 ## Guardado del proyecto
 
 Guardar cada avance verificado en el proyecto local, registrar los cambios en Git y sincronizarlos con `origin` (`RobBravo/PandaSamurai-Code`). Comprobar el commit local y la referencia remota antes de dar por terminada la sincronización.
+
+## Fase 2
+
+El [piloto](PHASE2.md) ya registró cuatro intentos de la serie B. Las dos rutas produjeron propuesta para la variante de espacios y ambas fallaron al pedir una sustitución en la variante de campos vacíos. La verificación de las propuestas de espacios está pendiente de aprobación.
