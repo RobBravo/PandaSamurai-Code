@@ -32,7 +32,9 @@ Se repitieron ambas solicitudes con el mismo código, prompt, modelo, contexto, 
 
 Una repetición a través del arnés produjo diffs revisables en 34,98 s y 33,29 s, respectivamente. La revisión detectó que ambas propuestas retiraban un solo carácter al final y dejaban `\r` en las líneas con CRLF. Se conservaron los dos diffs sin aplicarlos. La variante A ahora especifica que CRLF es un terminador de dos caracteres y que un CR o LF aislado es un terminador de un carácter. Este ajuste se aplica por igual a ambas rutas y se registra como un cambio de prompt posterior al piloto.
 
-Con la instrucción aclarada y el límite de 2048, PandaSamurai produjo en 20,88 s un diff que distingue CRLF, LF y CR al final de la línea. La llamada directa agotó los 2048 tokens y no produjo un objeto válido. La propuesta de PandaSamurai quedó pendiente de aprobación en `.ai/phase2-pilot/repeat-a-2048-crlf/candidates/A-agent-r1.json`, SHA-256 `3a24dee064e575ab4e4662af5baee851817785fdde88a6b04f1d5386e30790d9`. Las copias de esta repetición se mantienen sin modificaciones.
+Con la instrucción aclarada y el límite de 2048, PandaSamurai produjo en 20,88 s un diff que distingue CRLF, LF y CR al final de la línea. La llamada directa agotó los 2048 tokens y no produjo un objeto válido.
+
+El usuario aprobó la propuesta de PandaSamurai. La CLI la aplicó solo en `parser.py` de su copia sintética y el diff de Git coincidió con el SHA-256 aprobado `3a24dee064e575ab4e4662af5baee851817785fdde88a6b04f1d5386e30790d9`. Pasaron seis casos del verificador y cinco comprobaciones adicionales, incluidos CRLF, LF, CR, terminadores consecutivos y espacios significativos. Esta repetición da un éxito de un intento para PandaSamurai y cero de uno para la llamada directa. Es una ronda posterior con un prompt y presupuesto específicos. [Resultados de la variante A](phase2-variant-a-results.jsonl)
 
 ## Reproducción
 
