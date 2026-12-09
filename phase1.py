@@ -47,7 +47,7 @@ def _path(repo: Path, relative: str) -> tuple[Path, str]:
     current = repo
     for part in rel.parts:
         current = current / part
-        if current.is_symlink() or (getattr(current.stat(), "st_file_attributes", 0) & 0x400):
+        if current.is_symlink() or (getattr(current.lstat(), "st_file_attributes", 0) & 0x400):
             raise Phase1Error("reparse points and symlinks are not allowed")
     target = current.resolve()
     if target.parent != repo.joinpath(*rel.parts[:-1]).resolve():

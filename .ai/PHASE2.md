@@ -37,3 +37,9 @@ python benchmark_phase2.py prepare --out .ai/phase2-pilot/repeticion --repeats 1
 ## Preflight de OpenCode
 
 OpenCode 2.4.5 envió solicitudes de diagnóstico a Ollama local desde un entorno de trabajo desechable. La primera petición fue rechazada porque `reasoning` se envió como booleano. Con `reasoning_effort: "medium"` se superó la validación de ese campo, pero Ollama rechazó el prompt del cliente por exceder el contexto disponible de 4096 tokens. El preflight no produjo una respuesta del asistente, por lo que la serie A sigue sin corridas evaluables. Una prueba posterior debe encontrar el primer contexto que admita el prompt de OpenCode y medir ambos clientes con ese mismo contexto. [Compatibilidad de Ollama con OpenAI](https://docs.ollama.com/api/openai-compatibility#v1chatcompletions)
+
+## Controles de aplicación y rutas
+
+Las pruebas de control comprueban que la CLI deja intacta una edición concurrente, rechaza una aplicación sin aprobación y bloquea una junction de Windows que apunta fuera del repositorio. La prueba de la junction fallaba antes del cambio: la inspección leía el archivo sintético externo. La CLI ahora comprueba cada componente con `lstat()`, que permite detectar el punto de reanálisis antes de seguirlo. El verificador confirmó que el archivo externo queda intacto. La suite completa pasó 13 pruebas.
+
+Queda pendiente la prueba separada de privacidad con observación de conexiones durante el ciclo completo.

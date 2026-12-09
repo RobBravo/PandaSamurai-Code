@@ -46,3 +46,5 @@ Guardar cada avance verificado en el proyecto local, registrar los cambios en Gi
 ## Fase 2
 
 El [piloto](PHASE2.md) de la serie B terminó con un éxito en dos intentos por configuración. Las dos propuestas aprobadas para espacios coincidieron con los diffs aplicados y pasaron los seis casos del verificador en sus copias sintéticas. Ambas rutas fallaron en la variante de campos vacíos. Sigue pendiente la matriz principal y la comparación con OpenCode.
+
+Las pruebas de control de la Fase 2 cubren aprobación, edición concurrente y junctions de Windows. Se corrigió el acceso a través de una junction fuera de la raíz y la suite completa pasó 13 pruebas.
