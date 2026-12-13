@@ -50,3 +50,18 @@ El [piloto](PHASE2.md) de la serie B terminó con un éxito en dos intentos por 
 Las pruebas de control de la Fase 2 cubren aprobación, edición concurrente y junctions de Windows. Se corrigió el acceso a través de una junction fuera de la raíz y la suite completa pasó 13 pruebas.
 
 El preflight de OpenCode con el mismo digest de Qwen3.5-9B pasó a 16K; el mensaje de prueba consumió 10 156 tokens de entrada. La comparación completa con PandaSamurai sigue pendiente. El diagnóstico de la variante A confirmó truncamiento a 1024 tokens y permitió proponer cambios a 2048. Tras aclarar el requisito de CRLF, el diff aprobado de PandaSamurai pasó seis casos del verificador y cinco comprobaciones adicionales. La llamada directa agotó el presupuesto sin generar una propuesta. La suite del proyecto pasó 16 pruebas.
+
+## Continuidad para mañana
+
+### Estado remoto
+
+El 12 de diciembre de 2026 se verificó que GitHub publicaba el commit `9cd7b3d2126b1390310d9367d7b71657ecd06ba5`. Se adelantó el `main` local a ese commit conservando el árbol de trabajo. Después de reconciliarlo, la suite completa volvió a pasar 16 pruebas con Python 3.12.2 y `-B -m pytest -q -p no:cacheprovider`. El usuario pidió que cada avance se guarde localmente y en remoto.
+
+### Siguiente experimento
+
+1. Verificar la segunda repetición de PandaSamurai tras recibir aprobación explícita del SHA-256 `3a24dee064e575ab4e4662af5baee851817785fdde88a6b04f1d5386e30790d9`. Preparó en 21,16 s el mismo diff que la primera, con 4096 de contexto y 2048 tokens de salida. La copia limpia y la propuesta están en `.ai/phase2-pilot/resume-20261212/agent/`. La primera repetición pasó seis casos del verificador y cinco controles independientes.
+2. El diagnóstico directo a 3072 tokens agotó el presupuesto en 89,96 s sin producir diff. Conservar el resultado fuera del comparativo con 2048.
+3. El primer diagnóstico sintético de OpenCode en 16K confirmó el contexto y el digest. Se detuvo después de cuatro llamadas bloqueadas, una llamada `execute` con error de sintaxis y dos reintentos del proveedor por XML. La copia quedó limpia y no hubo propuesta. Antes de comparar ambos clientes, verificar que el perfil de OpenCode cumpla los límites de herramientas previstos.
+4. Ejecutar y documentar la suite de privacidad con la red externa bloqueada y observación de tráfico externo y loopback durante un ciclo sintético completo. El acceso a PktMon fue denegado en el entorno restringido.
+
+Pedir el SHA explícito antes de aplicar propuestas pendientes. Mantener el flujo de aprobación.

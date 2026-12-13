@@ -36,6 +36,12 @@ Con la instrucción aclarada y el límite de 2048, PandaSamurai produjo en 20,88
 
 El usuario aprobó la propuesta de PandaSamurai. La CLI la aplicó solo en `parser.py` de su copia sintética y el diff de Git coincidió con el SHA-256 aprobado `3a24dee064e575ab4e4662af5baee851817785fdde88a6b04f1d5386e30790d9`. Pasaron seis casos del verificador y cinco comprobaciones adicionales, incluidos CRLF, LF, CR, terminadores consecutivos y espacios significativos. Esta repetición da un éxito de un intento para PandaSamurai y cero de uno para la llamada directa. Es una ronda posterior con un prompt y presupuesto específicos. [Resultados de la variante A](phase2-variant-a-results.jsonl)
 
+### Segunda repetición y diagnóstico del presupuesto
+
+El 12 de diciembre de 2026, PandaSamurai generó el mismo diff en 21,16 s sobre una copia nueva, con el mismo prompt, digest, semilla, temperatura, razonamiento, contexto de 4096 y presupuesto de 2048 tokens. La copia quedó intacta tras preparar la propuesta. La aplicación y el verificador de esta repetición quedaron pendientes de aprobación.
+
+La llamada directa se repitió como diagnóstico con un presupuesto de 3072 tokens y los demás parámetros del perfil anterior. Consumió los 3072 tokens de salida y 91 de entrada, con `done_reason: length`. En 89,96 s no entregó un objeto de sustitución válido. Este intento usa un presupuesto distinto del perfil comparativo de 2048. [Resultados de la variante A](phase2-variant-a-results.jsonl)
+
 ## Reproducción
 
 ```powershell
@@ -60,8 +66,10 @@ En el segundo preflight se usó una instancia temporal de Ollama 0.40.21, enlaza
 
 Con el mismo servidor temporal configurado a 16K, OpenCode devolvió exactamente `WARM-OK` en 59,04 s. Reportó 10 156 tokens de entrada, 46 de salida y cero tokens de razonamiento en su contador, aunque la petición solicitaba `reasoning_effort: "medium"`. Ollama confirmó contexto efectivo de 16 384, el mismo digest y 5 744 046 897 bytes en VRAM de 6 687 408 779 bytes cargados. La prueba establece una configuración funcional para un prompt sintético. La serie A sigue pendiente de ejecutar ambos clientes con una tarea, un contexto y reglas equivalentes.
 
+El 12 de diciembre se probó la variante de campos vacíos en OpenCode 2.4.5 con una copia limpia, el código sintético incluido en el mensaje y una solicitud de propuesta en JSON. Ollama confirmó el mismo digest y 16 384 tokens de contexto efectivo. La primera respuesta reportó 10 187 tokens de entrada y 567 de salida. OpenCode intentó cinco llamadas de herramienta. La política bloqueó cuatro, y `execute` devolvió un error de sintaxis sin llamadas internas. Después de dos reintentos por un error de XML, se detuvo la corrida. No se obtuvo una propuesta y Git confirmó que la copia quedó limpia. Los límites de herramientas de este diagnóstico difieren del flujo de PandaSamurai. [Resultados de OpenCode](phase2-opencode-results.jsonl)
+
 ## Controles de aplicación y rutas
 
 Las pruebas de control comprueban que la CLI deja intacta una edición concurrente, rechaza una aplicación sin aprobación y bloquea una junction de Windows que apunta fuera del repositorio. La prueba de la junction fallaba antes del cambio: la inspección leía el archivo sintético externo. La CLI ahora comprueba cada componente con `lstat()`, que permite detectar el punto de reanálisis antes de seguirlo. El verificador confirmó que el archivo externo queda intacto. La suite completa pasó 13 pruebas.
 
-Queda pendiente la prueba separada de privacidad con observación de conexiones durante el ciclo completo.
+Queda pendiente la prueba separada de privacidad con observación de conexiones durante el ciclo completo. En esta sesión PktMon devolvió acceso denegado y el entorno restringido rechazó el enlace de un servidor HTTP sintético en 127.0.0.1:11434. Los registros del servidor Ollama confirmaron solicitudes por loopback, con la nube desactivada. La observación del tráfico externo sigue pendiente.
