@@ -38,7 +38,9 @@ El usuario aprobó la propuesta de PandaSamurai. La CLI la aplicó solo en `pars
 
 ### Segunda repetición y diagnóstico del presupuesto
 
-El 12 de diciembre de 2026, PandaSamurai generó el mismo diff en 21,16 s sobre una copia nueva, con el mismo prompt, digest, semilla, temperatura, razonamiento, contexto de 4096 y presupuesto de 2048 tokens. La copia quedó intacta tras preparar la propuesta. La aplicación y el verificador de esta repetición quedaron pendientes de aprobación.
+El 12 de diciembre de 2026, PandaSamurai generó el mismo diff en 21,16 s sobre una copia nueva, con el mismo prompt, digest, semilla, temperatura, razonamiento, contexto de 4096 y presupuesto de 2048 tokens. La copia quedó intacta tras preparar la propuesta. El usuario aprobó explícitamente el SHA y se aplicó como `A-agent-r2`. La fila efectiva quedó `applied` con código 0, el alcance independiente confirmó que solo cambió `parser.py`, el SHA del diff aplicado coincidió con el aprobado y el verificador pasó seis casos y cinco controles adicionales (CRLF, LF, CR, terminadores consecutivos y espacios significativos). Las suites del proyecto pasaron 4 pruebas focalizadas y 17 completas. La observación de tráfico real sigue pendiente.
+
+El control determinista de cancelación confirma que la interrupción se propaga, no guarda propuesta y deja `parser.py` y Git intactos.
 
 La llamada directa se repitió como diagnóstico con un presupuesto de 3072 tokens y los demás parámetros del perfil anterior. Consumió los 3072 tokens de salida y 91 de entrada, con `done_reason: length`. En 89,96 s no entregó un objeto de sustitución válido. Este intento usa un presupuesto distinto del perfil comparativo de 2048. [Resultados de la variante A](phase2-variant-a-results.jsonl)
 

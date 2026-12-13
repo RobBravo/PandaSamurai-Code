@@ -125,6 +125,24 @@ def test_apply_without_approval_does_not_write(fixture, tmp_path):
     assert target.read_bytes() == original
 
 
+def test_change_cancellation_propagates_without_saving_proposal(fixture, tmp_path):
+    from phase1 import change
+
+    output = tmp_path / "cancelled-proposal.json"
+    target = fixture / "parser.py"
+    original = target.read_bytes()
+
+    def cancelled_request(task, text):
+        raise KeyboardInterrupt()
+
+    with pytest.raises(KeyboardInterrupt):
+        change(fixture, "parser.py", "preserve empty fields", output, request=cancelled_request)
+
+    assert not output.exists()
+    assert target.read_bytes() == original
+    assert git(fixture, "status", "--porcelain").stdout == ""
+
+
 def test_inspect_rejects_windows_junction_outside_root_without_touching_sentinel(fixture, tmp_path):
     if os.name != "nt":
         pytest.skip("Windows junctions are not available on this operating system")

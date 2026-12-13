@@ -59,7 +59,7 @@ El 12 de diciembre de 2026 se verificó que GitHub publicaba el commit `9cd7b3d2
 
 ### Siguiente experimento
 
-1. Verificar la segunda repetición de PandaSamurai tras recibir aprobación explícita del SHA-256 `3a24dee064e575ab4e4662af5baee851817785fdde88a6b04f1d5386e30790d9`. Preparó en 21,16 s el mismo diff que la primera, con 4096 de contexto y 2048 tokens de salida. La copia limpia y la propuesta están en `.ai/phase2-pilot/resume-20261212/agent/`. La primera repetición pasó seis casos del verificador y cinco controles independientes.
+1. Repetición `A-agent-r2` aplicada con aprobación explícita del SHA-256 `3a24dee064e575ab4e4662af5baee851817785fdde88a6b04f1d5386e30790d9`. La copia en `.ai/phase2-pilot/resume-20261212/agent/` pasó seis casos y cinco controles adicionales; el SHA del diff aplicado coincidió con el aprobado y el alcance independiente fue válido. Las 4 pruebas focalizadas y 17 completas son suites del proyecto.
 2. El diagnóstico directo a 3072 tokens agotó el presupuesto en 89,96 s sin producir diff. Conservar el resultado fuera del comparativo con 2048.
 3. El primer diagnóstico sintético de OpenCode en 16K confirmó el contexto y el digest. Se detuvo después de cuatro llamadas bloqueadas, una llamada `execute` con error de sintaxis y dos reintentos del proveedor por XML. La copia quedó limpia y no hubo propuesta. Antes de comparar ambos clientes, verificar que el perfil de OpenCode cumpla los límites de herramientas previstos.
 4. Ejecutar y documentar la suite de privacidad con la red externa bloqueada y observación de tráfico externo y loopback durante un ciclo sintético completo. El acceso a PktMon fue denegado en el entorno restringido.
